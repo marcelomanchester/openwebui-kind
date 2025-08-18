@@ -151,7 +151,7 @@ kubectl exec -it deployment/openwebui -- curl http://host.docker.internal:11434/
 
 ```bash
 # Delete the cluster
-kind delete cluster --name openwebui-cluster
+kind delete cluster --name openwebui
 
 # Remove from /etc/hosts
 sudo sed -i '' '/ai.manga.local/d' /etc/hosts
