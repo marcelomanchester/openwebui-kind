@@ -7,7 +7,7 @@ This project sets up a local development environment for Open Web UI using Kuber
 - **Open Web UI**: Containerized and running in Kind cluster
 - **Ollama**: Running natively on macOS for GPU acceleration
 - **Ingress**: Nginx Ingress Controller exposing the service at `ai.manga.local`
-- **Persistence**: PersistentVolumeClaim for chat history and model data
+- **Persistence**: HostPath volumes for chat history and model data
 - **Architecture**: ARM64 optimized for M1 MacBook Pro
 
 ## Prerequisites
@@ -30,24 +30,25 @@ brew install kind
 brew install kubectl
 
 # Install Ollama
-brew install ollama
+Download Ollama from the official website: https://ollama.ai/download
+Drag and drop the downloaded .dmg file to your Applications folder
 ```
 
 ### 2. Create Kind Cluster
 
 ```bash
 # Create the Kind cluster with ARM64 support
-kind create cluster --config kind-config.yaml --name openwebui-cluster
+kind create cluster --config kind-config.yaml --name openwebui
 
 # Verify cluster is running
-kubectl cluster-info --context kind-openwebui-cluster
+kubectl cluster-info --context kind-openwebui
 ```
 
 ### 3. Install Nginx Ingress Controller
 
 ```bash
 # Install Nginx Ingress Controller
-kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
 
 # Wait for ingress controller to be ready
 kubectl wait --namespace ingress-nginx \
@@ -59,29 +60,20 @@ kubectl wait --namespace ingress-nginx \
 ### 4. Start Ollama (Native on macOS)
 
 ```bash
-# Start Ollama service
-ollama serve
-
+# Open Ollama from Applications folder
 # In another terminal, pull some models
-ollama pull llama2
-ollama pull llama2:13b
-ollama pull llama2:70b
+ollama pull llama3.2
 ```
 
 ### 5. Deploy Open Web UI
 
 ```bash
-# Create the data directory
-mkdir -p /Users/marcelomanchester/homelab/volumes/openwebui-kind/data
 
 # Apply Kubernetes manifests
-kubectl apply -f k8s/openwebui-pv.yaml
-kubectl apply -f k8s/openwebui-deployment.yaml
-kubectl apply -f k8s/openwebui-service.yaml
-kubectl apply -f k8s/openwebui-ingress.yaml
-
+kubectl apply -f k8s/openwebui-namespace.yaml
+kubectl apply -f k8s/
 # Wait for deployment to be ready
-kubectl wait --for=condition=available --timeout=300s deployment/openwebui
+kubectl wait --for=condition=available --timeout=300s deployment/openwebui -n openwebui-system
 ```
 
 ### 6. Configure Local DNS
@@ -96,20 +88,17 @@ sudo echo "127.0.0.1 ai.manga.local" >> /etc/hosts
 
 Open your browser and navigate to:
 - **HTTP**: http://ai.manga.local
-- **HTTPS**: https://ai.manga.local (if TLS is configured)
 
 ## Configuration Details
 
 ### Environment Variables
 
 - `OLLAMA_API_URL`: Points to native Ollama API at `http://host.docker.internal:11434`
-- `WEBUI_SECRET_KEY`: Secret key for Open Web UI (change in production)
-- `DEFAULT_MODELS`: Pre-configured models available in the UI
 
 ### Volume Mounts
 
-- **Persistent Data**: `/app/data` - Stores chat history, user data, and model configurations
-- **Host Path**: `/Users/marcelomanchester/homelab/volumes/openwebui-kind/data`
+- **Persistent Data**: `/app/backend/data` - Stores chat history, user data, and model configurations
+- **Host Path**: `./chat-storage`
 
 ### Network Configuration
 
@@ -145,18 +134,18 @@ kubectl exec -it deployment/openwebui -- curl http://host.docker.internal:11434/
 
 ### Common Issues
 
-1. **Ollama Connection Failed**: Ensure Ollama is running with `ollama serve`
+1. **Ollama Connection Failed**: Ensure Ollama is running from Applications folder
 2. **Image Pull Issues**: Verify ARM64 compatibility with `docker manifest inspect openwebui/open-web-ui-ollama:v0.3.27-ollama`
 3. **Permission Issues**: Check volume permissions in the host path
 4. **DNS Resolution**: Verify `/etc/hosts` entry for `ai.manga.local`
 
 ## Development Workflow
 
-1. **Start Ollama**: `ollama serve`
-2. **Start Cluster**: `kind start cluster openwebui-cluster`
+1. **Start Ollama**: Open Ollama from Applications folder
+2. **Start Cluster**: `kind start cluster openwebui`
 3. **Deploy**: `kubectl apply -f k8s/`
 4. **Access**: http://ai.manga.local
-5. **Stop**: `kind stop cluster openwebui-cluster`
+5. **Stop**: `kind stop cluster openwebui`
 
 ## Cleanup
 
@@ -166,6 +155,9 @@ kind delete cluster --name openwebui-cluster
 
 # Remove from /etc/hosts
 sudo sed -i '' '/ai.manga.local/d' /etc/hosts
+
+# Clean up chat storage (optional)
+rm -rf ./chat-storage/*
 ```
 
 ## Performance Tips for M1
