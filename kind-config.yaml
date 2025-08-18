@@ -1,0 +1,30 @@
+# kind-config.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: ./volumes
+        containerPath: /var/local-path-provisioner
+      - hostPath: ./chat-storage
+        containerPath: /var/chat-storage
+    image: kindest/node:v1.33.0
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        protocol: TCP
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "kubernetes.io/arch=arm64"
+networking:
+  apiServerAddress: "127.0.0.1"
+  podSubnet: "10.244.0.0/16"
+  serviceSubnet: "10.96.0.0/12"
+  # Enable host networking for better performance on M1
+  disableDefaultCNI: false
